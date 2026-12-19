@@ -15,7 +15,10 @@
 #'   \code{NULL} (default), an adaptive heuristic is used:
 #'   \code{max(20, min(floor(n/200) + p, floor(n/50)))}. This scales the leaf
 #'   size with both the sample size and the number of covariates, which
-#'   empirically yields low bias. See Details.
+#'   empirically yields low bias. Use \code{"coarse"} for the paper's
+#'   sample-size rule, \code{max(5, floor(n.train / 16))}, where
+#'   \code{n.train} is the size of the smaller training sample. Both
+#'   rules are recomputed on jackknife subsets. Numeric values stay fixed.
 #' @param estimand Target estimand: \code{"ATE"} (default), \code{"ATT"}, or \code{"ATC"}.
 #' @param cross.fitting Logical; if \code{TRUE} (default), use K-fold
 #'   cross-fitting to construct the kernel from held-out data, reducing
@@ -53,7 +56,7 @@
 #' @param crossfit.balance Under cross-fitting, whether the balancing problem for fold
 #'   \eqn{v} is solved within the fold (\code{"fold"}, default) or on the full sample with
 #'   the kernel learned on the other folds, keeping only fold \eqn{v}'s weights (\code{"full"}).
-#' @param tol Convergence tolerance for the CG solver. Default is \code{5e-11}.
+#' @param tol Convergence tolerance for the CG solver. Default is \code{1e-8}.
 #' @param maxiter Maximum iterations for each iterative balancing solve. Default 2000.
 #' @param parallel Logical or integer. If \code{FALSE} (default), folds are
 #'   processed sequentially. If \code{TRUE}, folds are processed in parallel
@@ -64,6 +67,8 @@
 #' @param ... Additional arguments passed to
 #'   \code{\link[grf]{multi_regression_forest}}.
 #'
+#' @seealso \code{\link{forest_balance_inference}} for delete-d jackknife
+#'   standard errors and nominal intervals for unaugmented ATE fits.
 #' @return An object of class \code{"forest_balance"} (a list) with the
 #'   following elements:
 #' \describe{
@@ -82,6 +87,7 @@
 #'   \item{forests}{All trained forests, one per fold.}
 #'   \item{fold_diagnostics}{Per-fold index maps, complete balancing weights, and solver residual checks. Failed folds are errors.}
 #'   \item{X, A, Y}{The input data.}
+#'   \item{refit}{Fitting settings, including the original node size rule.}
 #'   \item{n, n1, n0}{Total, treated, and control sample sizes.}
 #'   \item{solver}{The solver that was used (\code{"direct"} or \code{"cg"}).}
 #'   \item{crossfit}{Logical indicating whether cross-fitting was used.}
@@ -192,8 +198,23 @@ forest_balance <- function(X, A, Y,
   .validate_inputs(X, A, Y, mu.hat, cross.fitting, num.folds, n)
   if (!is.null(mu.hat)) augmented <- TRUE
 
-  if (is.null(min.node.size)) {
+  # Store the rule before evaluating it. Subsets must not inherit the
+  # numeric size calculated for the original sample.
+  refit <- list(num.trees = num.trees, min.node.size = min.node.size,
+                estimand = estimand, cross.fitting = cross.fitting,
+                num.folds = num.folds, augmented = augmented,
+                scale.outcomes = scale.outcomes, solver = solver,
+                lambda = lambda, kernel.response = kernel.response,
+                crossfit.balance = crossfit.balance, tol = tol,
+                parallel = parallel, maxiter = maxiter, ...)
+  if (identical(min.node.size, "coarse")) {
+    nt <- if (cross.fitting) floor(n * (num.folds - 1) / num.folds) else n
+    min.node.size <- max(5L, floor(nt / 16))
+  } else if (is.null(min.node.size)) {
     min.node.size <- .adaptive_min_node_size(n, p)
+  } else if (!is.numeric(min.node.size) || length(min.node.size) != 1L ||
+             !is.finite(min.node.size) || min.node.size < 1) {
+    stop("min.node.size must be positive, NULL, or 'coarse'.")
   }
 
   if (cross.fitting) {
@@ -219,7 +240,8 @@ forest_balance <- function(X, A, Y,
     lambda    = lambda,
     kernel.response = kernel.response,
     crossfit.balance = if (cross.fitting) crossfit.balance else NA_character_,
-    min.node.size = min.node.size
+    min.node.size = min.node.size,
+    refit = refit
   ))
   class(out) <- "forest_balance"
   out

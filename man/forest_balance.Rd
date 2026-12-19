@@ -39,7 +39,10 @@ forest_balance(
 \code{NULL} (default), an adaptive heuristic is used:
 \code{max(20, min(floor(n/200) + p, floor(n/50)))}. This scales the leaf
 size with both the sample size and the number of covariates, which
-empirically yields low bias. See Details.}
+empirically yields low bias. Use \code{"coarse"} for the paper's
+sample-size rule, \code{max(5, floor(n.train / 16))}, where
+\code{n.train} is the size of the smaller training sample. Both
+rules are recomputed on jackknife subsets. Numeric values stay fixed.}
 
 \item{estimand}{Target estimand: \code{"ATE"} (default), \code{"ATT"}, or \code{"ATC"}.}
 
@@ -88,7 +91,7 @@ latter two exist for ablation studies.}
 \eqn{v} is solved within the fold (\code{"fold"}, default) or on the full sample with
 the kernel learned on the other folds, keeping only fold \eqn{v}'s weights (\code{"full"}).}
 
-\item{tol}{Convergence tolerance for the CG solver. Default is \code{5e-11}.}
+\item{tol}{Convergence tolerance for the CG solver. Default is \code{1e-8}.}
 
 \item{parallel}{Logical or integer. If \code{FALSE} (default), folds are
 processed sequentially. If \code{TRUE}, folds are processed in parallel
@@ -121,6 +124,7 @@ is the last fold's forest.}
 \item{forests}{All trained forests, one per fold.}
 \item{fold_diagnostics}{Per-fold index maps, complete balancing weights, and solver residual checks. Failed folds are errors.}
 \item{X, A, Y}{The input data.}
+\item{refit}{Fitting settings, including the original node size rule.}
 \item{n, n1, n0}{Total, treated, and control sample sizes.}
 \item{solver}{The solver that was used (\code{"direct"} or \code{"cg"}).}
 \item{crossfit}{Logical indicating whether cross-fitting was used.}
@@ -208,4 +212,8 @@ treatment and structural parameters. \emph{The Econometrics Journal},
 De, S. and Huling, J.D. (2025). Data adaptive covariate balancing for causal
 effect estimation for high dimensional data.
 \emph{arXiv preprint arXiv:2512.18069}.
+}
+\seealso{
+\code{\link{forest_balance_inference}} for delete-d jackknife
+standard errors and nominal intervals for unaugmented ATE fits.
 }

@@ -51,6 +51,29 @@ fit <- forest_balance(dat$X, dat$A, dat$Y)
 fit
 ```
 
+## Delete-d jackknife inference
+
+For the two-fold ATE estimator in the paper, use the full balancing sample
+and the sample-size rule for the terminal nodes. The default settings for
+other uses of forest_balance() are unchanged.
+
+```r
+set.seed(815)
+fit <- forest_balance(dat$X, dat$A, dat$Y, solver = "cg", tol = 1e-10,
+                      crossfit.balance = "full", min.node.size = "coarse",
+                      num.threads = 1)
+ci <- forest_balance_inference(fit, seed = 816)
+ci$std.error
+ci$conf.int
+```
+
+Each of the 99 refits draws a subset without replacement, assigns new folds
+and recomputes the forests and weights. A failed refit stops inference.
+The interval is nominal. Its coverage depends on assumptions about the
+estimator, including bias small relative to its sampling standard deviation.
+The procedure was evaluated for the unaugmented ATE in four settings with
+ten covariates. These results do not establish coverage in high dimensions.
+
 ## How it works
 
 The method proceeds in three steps:

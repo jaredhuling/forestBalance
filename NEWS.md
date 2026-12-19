@@ -1,3 +1,13 @@
+# forestBalance 0.1.2
+
+* forest_balance_inference() computes a delete-d jackknife standard error
+  and nominal normal interval using complete subset refits. The result
+  includes the subset estimates and seeds. forest_balance_jackknife()
+  performs the calculation from saved estimates.
+* forest_balance() retains the fitting specification. The new
+  min.node.size = "coarse" rule adjusts to the training sample on each refit.
+  Existing defaults are unchanged.
+
 # forestBalance 0.1.1
 
 ## New features
